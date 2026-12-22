@@ -57,6 +57,7 @@ class Reference:
     d_germlines: dict[str, list[tuple[str, str]]]
     anchors: dict = field(default_factory=dict)    # (segment, allele) -> cdr3fix.Anchor
     _jc_combos: dict[tuple[str, str], str] | None = field(default=None, repr=False)
+    _c_starts: dict[str, list[tuple[str, str]]] | None = field(default=None, repr=False)
     major_alleles: dict[str, str] = field(default_factory=dict)
 
     def jc_combinations(self) -> dict[tuple[str, str], str]:
@@ -104,6 +105,27 @@ class Reference:
                         combos.setdefault((j.strip(), c.strip()), sid)
             self._jc_combos = combos
         return self._jc_combos
+
+    def constant_starts(self) -> dict[str, list[tuple[str, str]]]:
+        """``locus -> [(c_call, CH1 sequence)]``: what follows a J when it is spliced to a C.
+
+        Read off the ``J + C`` scaffolds, past each one's `vj_end`, so there is no second source
+        for a constant sequence. A V-J scaffold carries no constant region at all, which is why a
+        read that spans V, J and C needs this: its winning scaffold cannot name an isotype.
+        """
+        if self._c_starts is None:
+            found: dict[str, dict[tuple[str, str], None]] = {}
+            jc = {sid: e for sid, e in self.entries.items()
+                  if "|" not in sid and e.is_jc and e.vj_end}
+            if self.seqtype == "nt" and jc:
+                from ..refbuild.imgt import read_fasta
+
+                for sid, seq in read_fasta(self.target_fasta):
+                    e = jc.get(sid)
+                    if e is not None and len(seq) > e.vj_end:
+                        found.setdefault(e.locus, {})[(e.c_call, seq[e.vj_end:].upper())] = None
+            self._c_starts = {locus: list(calls) for locus, calls in found.items()}
+        return self._c_starts
 
     def segment_j_call(self, name: str) -> str:
         """J allele for a ``JC|`` segment target, which is named by SCAFFOLD id, not by allele.

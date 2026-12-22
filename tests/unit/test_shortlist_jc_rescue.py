@@ -39,7 +39,7 @@ def test_rejected_extended_anchor_gets_original_extension_batch(tmp_path, monkey
         return dict(sequence_id=qid,**bounds,
                     junction="TGTAAATGG" if searches[-1]==40 else "")
     monkeypatch.setattr(mapper,"transfer_hit",transfer)
-    ref=SimpleNamespace(get=lambda *a:SimpleNamespace(locus="TRB"),d_germlines={},anchors={})
+    ref=SimpleNamespace(get=lambda *a:SimpleNamespace(locus="TRB"),d_germlines={},anchors={}, constant_starts=lambda: {})
     out=mapper._annotate_chunk([("q","TGTAAATGGAAA")],ref,tmp_path/"db","nt",
                               threads=1,sensitivity=7,mm_strand=2)
     assert out[0]["junction"]=="TGTAAATGG"
@@ -86,7 +86,7 @@ def test_rejected_shortlist_gets_standard_full_reference_before_old_extension(tm
         return dict(sequence_id=qid, cdr3_start=4,
                     junction='TGTAAATGG' if hit['target']=='full' and searches[-1]==200 else '')
     monkeypatch.setattr(mapper, 'transfer_hit', transfer)
-    ref = SimpleNamespace(get=lambda *a: SimpleNamespace(locus='TRB'), d_germlines={}, anchors={})
+    ref = SimpleNamespace(get=lambda *a: SimpleNamespace(locus='TRB'), d_germlines={}, anchors={}, constant_starts=lambda: {})
     out = mapper._annotate_chunk([('q','TGTAAATGGAAA')], ref, tmp_path/'db', 'nt',
                                 threads=1, sensitivity=7, mm_strand=2, segment_db=tmp_path/'segments')
     assert out[0]['junction'] == 'TGTAAATGG'

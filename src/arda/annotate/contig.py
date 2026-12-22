@@ -101,7 +101,9 @@ def merge_contig(contig: Contig, reference: Reference, *, map_d: bool = True, ma
     dg = reference.d_germlines.get(entry.locus) if map_d else None
     return transfer_hit(contig.sequence_id, contig.sequence, hit, entry, reference.seqtype,
                         d_germlines=dg, map_dd=map_dd, submitted_seq=contig.sequence,
-                        anchors=reference.anchors)
+                        anchors=reference.anchors,
+                        constants=(reference.constant_starts()
+                                   if reference.seqtype == "nt" else None))
 
 
 def merge_contigs(
