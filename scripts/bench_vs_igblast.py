@@ -21,7 +21,6 @@ import polars as pl
 
 from arda.paths import vdj_dir, data_dir
 from arda.refbuild.imgt import read_fasta
-from arda.refbuild.translate import translate
 from arda import igblast
 from arda.annotate.mapper import annotate_records
 

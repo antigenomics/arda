@@ -51,7 +51,9 @@ dependencies = [
 [project.optional-dependencies]
 docs = ["sphinx", "pydata-sphinx-theme", "nbsphinx"]
 test = ["pytest", "pytest-cov", "airr>=1.4"]  # airr: validate the AIRR Rearrangement schema
-dev = ["ruff", "pytest", "nanobind>=2.5,<3"]
+# ruff is PINNED to the version ci.yml installs: an unpinned one here is how a local green
+# run and a red CI run diverge, which is the very thing the comment below records.
+dev = ["ruff==0.15.9", "pytest", "nanobind>=2.5,<3"]
 # Kept as an empty alias so existing `arda-mapper[rnaseq]` pins (the Nextflow module, collaborator
 # instructions, older docs) keep resolving without a warning. seqtree is a core dependency now.
 rnaseq = []
@@ -110,6 +112,11 @@ target-version = "py310"
 # and a lint gate whose first act is a repo-wide reorder is a gate people start ignoring.
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
+# Paired short statements (`a = f(); a.sort()`) and `l`/`O` as loop-local scalars are house style
+# in the tests and bench scripts here, exactly as in vdjtools and mirpy -- the same code, reported
+# as a defect only by this repo's config. E701 is the colon form of E702. Aligned with the
+# siblings so one house style does not get three verdicts.
+ignore = ["E701", "E702", "E741"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
