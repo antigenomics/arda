@@ -3,6 +3,16 @@
 What changed for you, per release. Anything not listed is internal.
 Full release notes: <https://github.com/antigenomics/arda/releases>.
 
+## 2.38.9
+
+- Call the constant region of a read that spans V, J and C. V-J scaffolds end at the J and
+  `J + C` scaffolds have no V, so any read that kept its `v_call` lost its isotype: the CH1
+  bases sat in the soft clip. `c_call`, `c_class` and `c_cigar` are now read from the bases
+  after the J. On one public 5'RACE IGH library (E-MTAB-11193, R1 starting at the C primer,
+  11,437 molecules with a V) records with an isotype go from 0 to 11,185; every V, D, J and
+  junction field is unchanged. Genes the tail cannot separate are reported as a tie, and a
+  tail that matches no constant region, such as an unspliced intron, still earns no call.
+
 ## 2.38.8
 
 - Provision MMseqs2 19 on clean Windows installations while retaining support

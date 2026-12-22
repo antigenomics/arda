@@ -35,7 +35,8 @@ AIRR_COLUMNS = (
      # Constant region. `c_call` names the CH1 exon(s) of the winning `J + C` scaffold; `c_class` is
      # the ISOTYPE CLASS (IGHG / IGHM / IGHA / ...). Report the class, never the subclass: IGHG1-4 are
      # ~95 % identical over CH1, so the top gene is a coin-flip between them -- it ties on 26.7 % of
-     # real reads -- while the top class is unique on every one. Both empty on a V-J scaffold hit.
+     # real reads -- while the top class is unique on every one. On a V-J scaffold hit, which has no
+     # constant region, both are read off the bases after the J (`_constant_from_tail`).
      "c_call", "c_class",
      "mmseqs2_score", "mmseqs2_evalue", "mmseqs2_identity",
      # Alignment GEOMETRY on the V-J scaffold, 1-based inclusive. A bit score is a scalar and
@@ -772,6 +773,51 @@ def _map_d(rec, query_seq, v_end_q, j_start_q, d_germlines, j_call: str = "",
         rec["np2"] = query_seq[q(e1) : j_start_q - 1]
 
 
+#: Chance a random tail earns a constant call, over every candidate tried. A probability rather than
+#: a minimum length: it asks more agreement of a short tail and allows a long one its mutations.
+C_TAIL_MAX_EVALUE = 1e-3
+
+#: Bases of the tail compared. CH1 classes separate within the first dozen; past this the tail is
+#: adapter as often as it is constant region.
+C_TAIL_MAX_NT = 60
+
+
+def _constant_from_tail(query_seq: str, start: int, constants) -> tuple[str, int, int, int] | None:
+    """The constant gene(s) the read continues into after its J, or ``None``.
+
+    A V-J scaffold ends where the J ends, so a read running V -> J -> C is soft-clipped there and
+    its isotype is sitting in the clip. ``start`` is the 0-based query position after the last J
+    base. The comparison is gapless -- the J->C splice is exact -- and tries one base either side,
+    because the reference does not cut every CH1 exon at the same base of the split codon (human
+    IGHG4 starts one later than IGHG1-3).
+
+    Every gene tied on the fewest mismatches is reported, so a tail too short to tell IGHG1 from
+    IGHG2 says so and `isotype_class` still resolves the class.
+
+    Returns ``(c_call, query start, C start, length)``, both starts 0-based.
+    """
+    best: dict[str, tuple[int, int, int]] = {}
+    fewest = None
+    for call, seq in constants:
+        for shift in (0, 1, -1):
+            q, c = start + max(0, -shift), max(0, shift)
+            n = min(len(query_seq) - q, len(seq) - c, C_TAIL_MAX_NT)
+            if n <= 0:
+                continue
+            mm = _markup.count_mismatches(query_seq, q, seq, c, n, n)
+            if fewest is None or mm < fewest:
+                best, fewest = {call: (q, c, n)}, mm
+            elif mm == fewest:
+                best.setdefault(call, (q, c, n))
+    if not best:
+        return None
+    q, c, n = min(best.values(), key=lambda b: b[2])
+    chance = sum(math.comb(n, k) * 3**k for k in range(fewest + 1)) / 4**n
+    if chance * 3 * len(constants) > C_TAIL_MAX_EVALUE:
+        return None
+    return ",".join(dict.fromkeys(a for call in best for a in call.split(","))), q, c, n
+
+
 def transfer_hit(
     query_id: str,
     query_seq: str,
@@ -786,6 +832,7 @@ def transfer_hit(
     shm: str = "framework",
     complete_junction_nt: int = 0,
     map_dd: bool = True,
+    constants: dict[str, list[tuple[str, str]]] | None = None,
 ) -> dict:
     """Build an AIRR record by projecting ``ref`` region coords onto the query.
 
@@ -809,6 +856,10 @@ def transfer_hit(
     its junction finished from the called J's germline, up to that many nt; the count lands in
     ``junction_completed_nt``. 0 (the default) emits observed junctions only. See
     :func:`_germline_completed_junction`.
+
+    ``constants`` is :meth:`Reference.constant_starts`. With it, a read that runs past the J of a
+    V-J scaffold has its constant gene called from the bases that follow; see
+    :func:`_constant_from_tail`.
     """
     # Never: ONE walk of the alignment, not four. Besides the seven regions, this function needs three
     # single scaffold positions projected onto the query: the V germline end, the J germline start,
@@ -910,6 +961,13 @@ def transfer_hit(
     # Per-segment CIGARs (v/j/c) in a single walk of the same aligned strings.
     rec.update(segment_cigars(hit["qaln"], hit["taln"], int(hit["qstart"]), ts,
                               len(query_seq), t_vend, t_jstart, t_vjend))
+    if constants and not ref.c_call and t_vjend and rec["j_germline_start"]:
+        tail = _constant_from_tail(query_seq, int(hit["qend"]) + t_vjend - te,
+                                   constants.get(ref.locus, ()))
+        if tail is not None:
+            c_call, q0, c0, n = tail
+            rec["c_call"], rec["c_class"] = c_call, isotype_class(c_call)
+            rec["c_cigar"] = build_cigar(q0, c0, ["M"] * n, len(query_seq) - q0 - n)
     # The junction boundary in GERMLINE coordinates -- see AIRR_COLUMNS for why it is emitted and
     # why it is raw. Taken from the FIRST call of a tie list, which is the one the positions in
     # `v_mutations` / `j_mutations` are expressed against.

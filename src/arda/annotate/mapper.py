@@ -1475,6 +1475,7 @@ def _annotate_chunk(
                     report["adaptive_rechecked"] = report.get("adaptive_rechecked", 0) + n_re
 
     out: list[dict] = []
+    constants = ref.constant_starts() if seqtype == "nt" else None
     for qid, qseq in records:
         hit = best.get(qid)
         entry = ref.get(hit["target"]) if hit else None
@@ -1506,7 +1507,8 @@ def _annotate_chunk(
         out.append(transfer_hit(qid, work, hit, entry, seqtype, rev_comp=rev,
                                 d_germlines=dg, map_dd=map_dd, submitted_seq=qseq, anchors=ref.anchors,
                                 d_max_evalue=d_max_evalue, shm=shm,
-                                complete_junction_nt=complete_junction_nt))
+                                complete_junction_nt=complete_junction_nt,
+                                constants=constants))
     if seqtype == "nt" and nt_zdrop != 40:
         rejected = {rec["sequence_id"] for rec in out
                     if (rec.get("cdr3_start") or rec.get("fwr4_start"))

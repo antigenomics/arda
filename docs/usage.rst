@@ -327,7 +327,8 @@ The modes run these for you; run them separately when you want to shard Stage 1 
 **map** streams paired FASTQ and writes only the reads that map to a receptor scaffold. The
 reference includes ``J + C`` constant-region scaffolds, so a read spanning the J→C splice still
 maps and carries a ``c_call`` (CH1 exon) and a ``c_class`` isotype (``IGHG``/``IGHM``/``IGHA`` …
-— the class, never the subclass). RNA mode merges established observed mate overlaps by
+— the class, never the subclass). A read long enough to keep its V as well has both columns read
+from the bases after its J, because no scaffold spans V, J and C at once. RNA mode merges established observed mate overlaps by
 default (``--no-reconstruct`` retains independent mates). Standalone ``map`` and amplicon
 mode retain their independent-mate defaults; ``--reconstruct`` enables merging there.
 A mismatch in the overlap follows the higher-Phred observation (R1 wins ties). Each merged
