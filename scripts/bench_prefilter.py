@@ -6,7 +6,9 @@ RNA-seq, where ~1-5% of reads are actually from rearranged receptors) should be
 faster per read than an all-receptor file. Measured here at fixed N.
 """
 from __future__ import annotations
-import os, random, time
+import os
+import random
+import time
 from arda.paths import vdj_dir
 from arda.refbuild.imgt import read_fasta
 from arda.annotate.mapper import annotate_records

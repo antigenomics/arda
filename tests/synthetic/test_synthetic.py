@@ -28,7 +28,6 @@ pytestmark = [requires_mmseqs, requires_human_db]
 
 @pytest.fixture(scope="module")
 def human_ref():
-    from pathlib import Path
     from arda.refbuild.imgt import read_fasta
 
     # These are simulated sequencing observations; reference files remain raw.
